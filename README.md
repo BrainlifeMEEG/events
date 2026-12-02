@@ -1,147 +1,165 @@
-# Extract Events from MEG/EEG Data
+<h1 align="center">Extract Events from MEG/EEG Raw Data</h1>
+
+<p align="center">
+  Detect events on the stimulus channel of raw MEG/EEG data with MNE-Python, optionally select and merge event IDs, and save a BIDS-style events.tsv, an events plot and an HTML report.
+</p>
+
+<p align="center">
+  <a href="https://github.com/brainlife/abcd-spec"><img src="https://img.shields.io/badge/ABCD_Spec-v1.1-green.svg" alt="ABCD Spec v1.1"></a>
+  <a href="https://doi.org/10.25663/brainlife.app.666"><img src="https://img.shields.io/badge/Brainlife-brainlife.app.666-blue.svg" alt="Run on brainlife.io"></a>
+  <a href="license.txt"><img src="https://img.shields.io/badge/License-AGPL--3.0-lightgrey.svg" alt="License"></a>
+</p>
+
+## At a glance
 
 <!-- brainlife-app:begin (generated from the App manifest; edit the manifest, not this block) -->
 
-> **Detects events on the stimulus channel of raw MEG/EEG data with MNE-Python find_events, optionally picks and merges event IDs, and outputs a BIDS events.tsv, an events plot and an HTML report.**
+> **Detect events on the stimulus channel of raw MEG/EEG data with MNE-Python, optionally select and merge event IDs, and save a BIDS-style events.tsv, an events plot and an HTML report.**
 
-Runs mne.find_events with the given detection options, restricts events with mne.pick_events (include/exclude), merges IDs with mne.merge_events (event_id_combine) and labels conditions (event_id_condition). Use it to create the events file needed for epoching when events are coded on a trigger channel. It needs raw .fif data with a stimulus channel.
+Runs `mne.find_events` on the stimulus channel with the given detection options, keeps or drops event IDs with `mne.pick_events` (`include`/`exclude`), merges IDs with `mne.merge_events` (`event_id_combine`) and optionally restricts and labels events by condition (`event_id_condition`). It writes the events as `events.tsv`, an events plot, an MNE HTML report and a `product.json` summary. Use it to create the events file needed for epoching when events are coded on a trigger channel. It needs raw `.fif` data with a stimulus channel.
 
 | | |
 |---|---|
-| 📥 **Inputs** | `neuro/meeg/mne/raw` |
-| 📤 **Outputs** | `report/html` · `neuro/meg/fif-override` |
-| 🐳 **Container** | `brainlifemeeg/mne:1.12.1` |
-| ⚙️ **Resources** | 8 CPUs · 32 GB memory · 2 h walltime |
-| 🔗 **Run it** | [doi.org/10.25663/brainlife.app.666](https://doi.org/10.25663/brainlife.app.666) |
+| **Inputs** | `neuro/meeg/mne/raw` |
+| **Outputs** | `neuro/meg/fif-override` · `generic/image/png` · `report/html` |
+| **Container** | `brainlifemeeg/mne:1.12.1` |
+| **Resources** | 14 CPUs · 32 GB memory · 2 h walltime |
+| **Run it** | [doi.org/10.25663/brainlife.app.666](https://doi.org/10.25663/brainlife.app.666) |
 
-#### 📥 Inputs
+#### Inputs
 
 | Input | Datatype | Required | Description |
 |---|---|---|---|
-| `fif` | `neuro/meeg/mne/raw` | yes | Continuous MEG/EEG data in MNE raw .fif format containing a stimulus (trigger) channel. |
+| `mne` | `neuro/meeg/mne/raw` | yes | Continuous MEG/EEG data in MNE raw .fif format containing a stimulus (trigger) channel. |
 
-#### 📤 Outputs
+#### Outputs
 
 | Output | Datatype | Description |
 |---|---|---|
-| `out_dir_report` | `report/html` | MNE HTML report visualizing the detected events. |
-| `out_dir` | `neuro/meg/fif-override` | BIDS-compatible events.tsv with the detected (and merged) events. |
+| `out_dir` | `neuro/meg/fif-override` (tag `events`) | BIDS-style events file (`events.tsv`) with the detected (and merged) events. |
+| `out_figs` | `generic/image/png` | Events plot (`events_plot.png`). |
+| `out_report` | `report/html` | MNE HTML report visualizing the events (`report.html`). |
 
 <details>
-<summary><b>⚙️ Parameters</b> (13)</summary>
+<summary><b>Parameters</b> (13)</summary>
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `stim_channel` | string |  | Name of the stim channel or all the stim channels affected by triggers. If None, the config variables ‘MNE_STIM_CHANNEL’, ‘MNE_STIM_CHANNEL_1’, ‘MNE_STIM_CHANNEL_2’, etc. are read. If these are not found, it will fall back to ‘STI 014’ if present, then fall back to the first channel of type ‘stim’, if present. If multiple channels are provided then the returned events are the union of all the events extracted from individual stim channels. |
-| `event_id_combine` | string |  | Events to be combined. Several IDs separated by commas, followed by ":" and the new ID or condition name of the merged events. 1,2 : 1 3,4 : 2 Note: These values need to be integers. This triggers repeated calls to mne.merge_events in the order provided. |
-| `event_id_condition` | string |  | dict \| None Descriptions or names describing the event codes, if you passed events. The descriptions will be written to the trial_type column in *_events.tsv. The dictionary keys correspond to the event description,s and the values to the event codes. You must specify a description for all event codes appearing in events. If your data contains Annotations, you can use this parameter to assign event codes to each unique annotation description (mapping from description to event code). Note: this is run after combining events listed in (event_id_combine). |
-| `consecutive` | string | `increasing` | If True, consider instances where the value of the events channel changes without first returning to zero as multiple events. If False, report only instances where the value of the events channel changes from/to zero. If ‘increasing’, report adjacent events only when the second event code is greater than the first. |
-| `mask` | number |  | The value of the digital mask to apply to the stim channel values. If None (default), no masking is performed. |
-| `uint_cast` | boolean | `false` | If True (default False), do a cast to uint16 on the channel data. This can be used to fix a bug with STI101 and STI014 in Neuromag acquisition setups that use channel STI016 (channel 16 turns data into e.g. -32768), similar to mne_fix_stim14 --32 in MNE-C. |
-| `mask_type` | string | `and` | The type of operation between the mask and the trigger. Choose ‘and’ (default) for MNE-C masking behavior. |
-| `initial_event` | boolean | `false` | If True (default False), an event is created if the stim channel has a value different from 0 as its first sample. This is useful if an event at t=0s is present. |
-| `min_duration` | number | `0.005` | The minimum duration of a change in the events channel required to consider it as an event (in seconds). |
-| `include` | string |  | A event id to include or a list of them. If None all events are included. |
-| `exclude` | string |  | A event id to exclude or a list of them. If None no event is excluded. If include is not None the exclude parameter is ignored. |
-| `shortest_event` | number | `2` | int Minimum number of samples an event must last (default is 2). If the duration is less than this an exception will be raised. |
-| `output` | string | `onset` | ‘onset’ \| ‘offset’ \| ‘step’ Whether to report when events start, when events end, or both. |
+| `stim_channel` | string | `""` | Name of the stimulus channel(s) to read triggers from. Blank lets MNE auto-detect the channel. |
+| `output` | enum | `required` | Report event `onset`, `offset` or `step` (both). |
+| `consecutive` | string | `""` | `increasing` counts adjacent events only when the code increases. Any other non-empty string is treated as true by MNE; blank is treated as false. |
+| `min_duration` | number | `required` | Minimum duration (s) of a change on the stim channel to count as an event. |
+| `shortest_event` | number | `required` | Minimum number of samples an event must last; shorter events raise an error. |
+| `mask` | number | `""` | Integer bitmask applied to the trigger values. Blank disables masking. |
+| `mask_type` | enum | `required` | Operation between `mask` and the trigger values: `and` or `not_and`. |
+| `uint_cast` | boolean | `""` | If true, cast the stim channel to `uint16` before detection (Neuromag STI101/STI014 workaround). Blank is treated as false. |
+| `initial_event` | boolean | `""` | If true, create an event at the first sample when the stim channel is non-zero there. Blank is treated as false. |
+| `include` | number or list | `""` | Event ID (number) or list of IDs to keep. Blank keeps all events; takes precedence over `exclude`. |
+| `exclude` | number or list | `""` | Event ID (number) or list of IDs to drop. Blank drops nothing; ignored when `include` is set. |
+| `event_id_combine` | string | `""` | Merge rules, one per line: source IDs separated by commas, then `:` and the new ID. Blank merges nothing. |
+| `event_id_condition` | string | `""` | Condition names for event IDs, written as the body of a Python dict. Keeps only the listed IDs present in the data. Blank keeps all events. |
 
 </details>
 
-📚 **References used by this App:**
-- Hayashi S, Caron BA, Heinsfeld AS, et al. brainlife.io: a decentralized and open-source cloud platform to support neuroscience research. Nat Methods 21:809-813 (2024). [doi:10.1038/s41592-024-02237-2](https://doi.org/10.1038/s41592-024-02237-2)
-- Gramfort A, et al. MEG and EEG data analysis with MNE-Python. Front Neurosci 7:267 (2013). [doi:10.3389/fnins.2013.00267](https://doi.org/10.3389/fnins.2013.00267)
-
 <!-- brainlife-app:end -->
 
-[![Run on Brainlife.io](https://img.shields.io/badge/Brainlife-bl.app.666-blue.svg)](https://doi.org/10.25663/brainlife.app.666)
+## Running the App
 
-## Description
+### On brainlife.io
 
-This app finds events from a stimulus channel in a raw MEG/EEG `.fif` file using
-[`mne.find_events`](https://mne.tools/stable/generated/mne.find_events.html). Detected events can
-be restricted to a subset of IDs with
-[`mne.pick_events`](https://mne.tools/stable/generated/mne.pick_events.html) and merged into new
-IDs with [`mne.merge_events`](https://mne.tools/stable/generated/mne.merge_events.html).
+Open the App at [doi.org/10.25663/brainlife.app.666](https://doi.org/10.25663/brainlife.app.666), choose a `neuro/meeg/mne/raw` dataset from your project as the `mne` input, set `stim_channel` and the other detection parameters (optionally `event_id_combine` and/or `event_id_condition` to merge or label event IDs) and press **Execute**. The events are saved to your project as `neuro/meg/fif-override` (tag `events`, `out_dir/events.tsv`); the events plot is written to `out_figs/events_plot.png` and the HTML report to `out_report/report.html`.
 
-The app generates:
-- a BIDS-compatible `events.tsv` file
-- a sanity-check plot of the detected events (`mne.viz.plot_events`)
-- an MNE report visualizing the events
+### Locally
 
-## Inputs
+You need [Singularity/Apptainer](https://apptainer.org/) (the App runs in `brainlifemeeg/mne:1.12.1`).
 
-- **`mne`** (`neuro/meeg/mne/raw`): continuous MEG/EEG raw data to extract events from (required)
+1. Clone this repository:
 
-## Outputs
+   ```bash
+   git clone --recurse-submodules --branch v1.0 https://github.com/BrainlifeMEEG/events.git
+   cd events
+   ```
 
-- **`out_dir/events.tsv`** (`neuro/meg/fif-override`, tag `events`): BIDS-compatible events file
-- **`out_figs/events_plot.png`**: sanity-check plot of the detected events, embedded in `product.json`
-- **`out_report/report.html`** (`report/html`): MNE report with event visualization
-- **`product.json`**: metadata for the Brainlife.io interface
+2. Create `config.json` with the path to your input and the parameters (a blank `""` means "not set"):
+
+   ```json
+   {
+       "mne": "/path/to/sub-01_task-example_raw.fif",
+       "stim_channel": "STI101",
+       "output": "onset",
+       "consecutive": "increasing",
+       "min_duration": 0.005,
+       "shortest_event": 2,
+       "mask": "",
+       "mask_type": "and",
+       "uint_cast": false,
+       "initial_event": false,
+       "include": "",
+       "exclude": "",
+       "event_id_combine": "",
+       "event_id_condition": ""
+   }
+   ```
+
+3. Run `./main`.
 
 ## Configuration Parameters
 
+The input file is read from the `mne` config key (see Inputs above); the remaining keys are listed below. Every key is read directly from `config.json`, so a missing key raises a `KeyError` (on brainlife.io all keys are always present); other keys in `config.json` (e.g. `verbose`) are ignored. `load_config()` converts blank strings (`""`) to `null`. In the Default column `""` means a blank value is accepted and has the effect described; `required` means a blank value is not valid.
+
 | key | type | default | description |
 |---|---|---|---|
-| `stim_channel` | string | `""` | Name of the stimulus channel(s) to read triggers from, passed to `mne.find_events(stim_channel=...)`. Empty falls back to MNE's auto-detection (`MNE_STIM_CHANNEL*` config vars, then `"STI 014"`, then the first `stim`-type channel). |
-| `output` | string | `"onset"` | Whether to report event `"onset"`, `"offset"`, or `"step"` (both), passed to `mne.find_events(output=...)`. |
-| `consecutive` | string | `"increasing"` | How to handle consecutive events without returning to zero: `"true"`, `"false"`, or `"increasing"` (adjacent events counted only when the code increases), passed to `mne.find_events(consecutive=...)`. |
-| `min_duration` | float | `0.005` | Minimum duration (seconds) of a change on the stim channel to count as an event, passed to `mne.find_events(min_duration=...)`. |
-| `shortest_event` | int | `2` | Minimum number of samples an event must last, passed to `mne.find_events(shortest_event=...)`. |
-| `mask` | int \| null | `null` | Bitmask applied to the trigger channel values before detecting events, passed to `mne.find_events(mask=...)`. `null` disables masking. |
-| `mask_type` | string | `"and"` | Operation between `mask` and the trigger channel: `"and"` or `"not_and"`, passed to `mne.find_events(mask_type=...)`. |
-| `uint_cast` | boolean | `false` | If `true`, cast the stim channel to `uint16` before detecting events (works around a Neuromag STI101/STI014 sign issue), passed to `mne.find_events(uint_cast=...)`. |
-| `initial_event` | boolean | `false` | If `true`, create an event at the first sample when the stim channel is non-zero there, passed to `mne.find_events(initial_event=...)`. |
-| `include` | int \| list of int \| null | `null` | Event ID(s) to keep, passed to `mne.pick_events(include=...)`. `null`/empty keeps all events; takes precedence over `exclude` when both are set. |
-| `exclude` | int \| list of int \| null | `null` | Event ID(s) to drop, passed to `mne.pick_events(exclude=...)`. Ignored when `include` is set. |
-| `event_id_combine` | string | `""` | Rules for merging event IDs with `mne.merge_events()`, one rule per line: comma- or colon-separated source IDs followed by the destination ID, e.g. `"1,2,3:100"` merges events `1`, `2`, `3` into new ID `100`. |
-| `event_id_condition` | string | `""` | Mapping from condition names to event IDs, e.g. `"'face': 5, 'scrambled': 17"`, used to label the output report/figure and restrict events to those IDs. |
-
-## Usage
-
-### Running on Brainlife.io
-
-1. Select a MEG/EEG raw data file (`.fif`) as the `mne` input.
-2. Set `stim_channel` and the other detection parameters, or keep the defaults.
-3. Optionally set `event_id_combine` and/or `event_id_condition` to merge or label event IDs.
-4. Submit the task.
-5. Review the resulting `events.tsv`, the events plot, and the HTML report in the output viewer.
-
-### Local Testing
-
-```bash
-# Clone the repository and update config.json with your input file path and parameters
-./main
-```
+| `stim_channel` | string | `""` | Name of the stimulus channel(s) to read triggers from, passed to `mne.find_events(stim_channel=...)`. Blank (`null`) lets MNE auto-detect the channel (`MNE_STIM_CHANNEL*` config variables, then `STI 014`, then the first `stim`-type channel). |
+| `output` | enum | `required` | Whether to report event `onset`, `offset` or `step` (both), passed to `mne.find_events(output=...)`. |
+| `consecutive` | string | `""` | Passed unchanged to `mne.find_events(consecutive=...)`. `increasing` counts adjacent events (value changing without returning to zero) only when the second code is greater than the first. Any other non-empty string, including `false`, is treated as true by MNE (every change of value is an event); blank (`null`) is treated as false (only changes from/to zero). |
+| `min_duration` | number | `required` | Minimum duration (seconds) of a change on the stim channel to count as an event, passed to `mne.find_events(min_duration=...)`. |
+| `shortest_event` | number | `required` | Minimum number of samples an event must last, passed to `mne.find_events(shortest_event=...)`; MNE raises an error if shorter events are found. |
+| `mask` | number | `""` | Integer bitmask applied to the trigger values before detecting events, passed to `mne.find_events(mask=...)`. Blank disables masking. |
+| `mask_type` | enum | `required` | Operation between `mask` and the trigger values: `and` or `not_and`, passed to `mne.find_events(mask_type=...)`. |
+| `uint_cast` | boolean | `""` | If true, cast the stim channel to `uint16` before detecting events (works around a Neuromag STI101/STI014 sign issue), passed to `mne.find_events(uint_cast=...)`. Blank is treated as false. |
+| `initial_event` | boolean | `""` | If true, create an event at the first sample when the stim channel is non-zero there, passed to `mne.find_events(initial_event=...)`. Blank is treated as false. |
+| `include` | number or list | `""` | Event ID (number) or list of IDs to keep, passed to `mne.pick_events(include=...)`; a quoted string is rejected by MNE. Blank keeps all events; takes precedence over `exclude`. |
+| `exclude` | number or list | `""` | Event ID (number) or list of IDs to drop, passed to `mne.pick_events(exclude=...)`; a quoted string is rejected by MNE. Blank drops nothing; ignored when `include` is set. |
+| `event_id_combine` | string | `""` | Rules for merging event IDs with `mne.merge_events()`, one rule per line: source IDs separated by commas, then `:` and the new ID, e.g. `1,2,3:100` merges events `1`, `2` and `3` into ID `100`. Rules are applied in the order given. Blank merges nothing. |
+| `event_id_condition` | string | `""` | Mapping from condition names to event IDs, written as the body of a Python dict, e.g. `'standard': 1, 'deviant': 2`. Applied after `event_id_combine`; events are restricted to the listed IDs that are present in the data, and the names label the events in the report and plot. Blank keeps all events. |
 
 ## Technical Details
 
-Events are detected using [`mne.find_events`](https://mne.tools/stable/generated/mne.find_events.html)
-and filtered with [`mne.pick_events`](https://mne.tools/stable/generated/mne.pick_events.html). Event
-IDs can be merged using [`mne.merge_events`](https://mne.tools/stable/generated/mne.merge_events.html).
-The output TSV file follows the BIDS specification.
+Events are detected using [`mne.find_events`](https://mne.tools/stable/generated/mne.find_events.html), then filtered with [`mne.pick_events`](https://mne.tools/stable/generated/mne.pick_events.html) (`include`/`exclude`). Event IDs can be merged using [`mne.merge_events`](https://mne.tools/stable/generated/mne.merge_events.html) (`event_id_combine`), after which `event_id_condition` restricts and labels the events. The resulting events are written to `out_dir/events.tsv` (BIDS events table, via `mne_bids`), added to an MNE report (`out_report/report.html`) and plotted with `mne.viz.plot_events` (`out_figs/events_plot.png`, embedded in `product.json`).
+
+## Citing
+
+If you use this App, please cite it, the software it builds on and brainlife.io:
+
+- Extract Events from MEG/EEG Raw Data. brainlife.io App. [doi:10.25663/brainlife.app.666](https://doi.org/10.25663/brainlife.app.666)
+- Gramfort A, et al. MEG and EEG data analysis with MNE-Python. Front Neurosci 7(267):1-13 (2013). [doi:10.3389/fnins.2013.00267](https://doi.org/10.3389/fnins.2013.00267)
+- Hayashi S, Caron BA, Heinsfeld AS, et al. brainlife.io: a decentralized and open-source cloud platform to support neuroscience research. *Nature Methods* 21:809–813 (2024). [doi:10.1038/s41592-024-02237-2](https://doi.org/10.1038/s41592-024-02237-2)
+- Avesani P, McPherson B, Hayashi S, et al. The open diffusion data derivatives, brain data upcycling via integrated publishing of derivatives and reproducible open cloud services. *Scientific Data* 6:69 (2019). [doi:10.1038/s41597-019-0073-y](https://doi.org/10.1038/s41597-019-0073-y)
 
 ## Authors
 
-- Saeed Zahran (https://github.com/saeedzahranutc)
+- Saeed Zahran (https://github.com/zahransa)
 - Maximilien Chaumon (https://github.com/dnacombo)
 
-## Citations
+## Funding
 
-- Hayashi, S., Caron, B.A., Heinsfeld, A.S. et al. brainlife.io: a decentralized and open-source cloud platform to support neuroscience research. Nat Methods 21, 809–813 (2024). https://doi.org/10.1038/s41592-024-02237-2
-- Gramfort, A. et al. MEG and EEG data analysis with MNE-Python. Front. Neurosci. 7, 267 (2013). https://doi.org/10.3389/fnins.2013.00267
+[![Wellcome-226486/Z/22/Z](https://img.shields.io/badge/Wellcome-226486%2FZ%2F22%2FZ-purple.svg)](https://wellcome.org/)
+[![NIH-NINDS-U24NS140384](https://img.shields.io/badge/NIH_NINDS-U24NS140384-green.svg)](https://reporter.nih.gov/project-details/11261037)
+[![NIH-NINDS-UM1NS132207](https://img.shields.io/badge/NIH_NINDS-UM1NS132207-green.svg)](https://reporter.nih.gov/project-details/11411328)
+[![NIH-NIBIB-R01EB029272](https://img.shields.io/badge/NIH_NIBIB-R01EB029272-green.svg)](https://reporter.nih.gov/project-details/10262925)
+[![NIH-NIBIB-R01EB030896](https://img.shields.io/badge/NIH_NIBIB-R01EB030896-green.svg)](https://reporter.nih.gov/project-details/10428625)
+[![NIH-NIMH-R01MH126699](https://img.shields.io/badge/NIH_NIMH-R01MH126699-green.svg)](https://reporter.nih.gov/project-details/10460628)
+[![NIH-NIDCD-R01DC020088](https://img.shields.io/badge/NIH_NIDCD-R01DC020088-green.svg)](https://reporter.nih.gov/project-details/11140284)
+[![NSF-BCS-1734853](https://img.shields.io/badge/NSF_BCS-1734853-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=1734853)
+[![NSF-BCS-2203524](https://img.shields.io/badge/NSF_BCS-2203524-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=2203524)
+[![NSF-IIS-1636893](https://img.shields.io/badge/NSF_IIS-1636893-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=1636893)
+[![NSF-OAC-2148729](https://img.shields.io/badge/NSF_OAC-2148729-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=2148729)
+[![NSF-IIS-1912270](https://img.shields.io/badge/NSF_IIS-1912270-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=1912270)
+[![NSF-IIS-2148700](https://img.shields.io/badge/NSF_IIS-2148700-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=2148700)
+[![NSF-OAC-1916518](https://img.shields.io/badge/NSF_OAC-1916518-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=1916518)
+[![ANR-20-NEUC-0004](https://img.shields.io/badge/ANR-20--NEUC--0004-orange.svg)](https://anr.fr/Project-ANR-20-NEUC-0004/)
 
-## Funding Acknowledgement
-
-brainlife.io is publicly funded. We kindly ask that you acknowledge the funding below in your code and publications.
-
-[![NSF-BCS-1734853](https://img.shields.io/badge/NSF_BCS-1734853-blue.svg)](https://nsf.gov/awardsearch/showAward?AWD_ID=1734853)
-[![NSF-BCS-1636893](https://img.shields.io/badge/NSF_BCS-1636893-blue.svg)](https://nsf.gov/awardsearch/showAward?AWD_ID=1636893)
-[![NSF-ACI-1916518](https://img.shields.io/badge/NSF_ACI-1916518-blue.svg)](https://nsf.gov/awardsearch/showAward?AWD_ID=1916518)
-[![NSF-IIS-1912270](https://img.shields.io/badge/NSF_IIS-1912270-blue.svg)](https://nsf.gov/awardsearch/showAward?AWD_ID=1912270)
-[![NIH-NIBIB-R01EB029272](https://img.shields.io/badge/NIH_NIBIB-R01EB029272-green.svg)](https://grantome.com/grant/NIH/R01-EB029272-01)
-[![NIH-NIBIB-R01EB030896](https://img.shields.io/badge/NIH_NIBIB-R01EB030896-green.svg)](https://grantome.com/grant/NIH/R01-EB030896-01)
+<sub>brainlife.io, which runs this App, is publicly funded by Wellcome, the U.S. National Institutes of Health and the U.S. National Science Foundation; acknowledging that support helps keep it running. These Apps were also supported by the French Agence Nationale de la Recherche (ANR-20-NEUC-0004).</sub>
 
 ## License
 
